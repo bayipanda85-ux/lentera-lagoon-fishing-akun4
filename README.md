@@ -4,23 +4,28 @@
 [![rank](https://make.fun/badge/best-fishing-game-20261213-1200/bayipanda85-ux/lentera-lagoon-fishing-akun4/rank.svg)](https://make.fun/bounty/best-fishing-game-20261213-1200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-fishing-game-20261213-1200)
 [![reward](https://make.fun/badge/best-fishing-game-20261213-1200/bayipanda85-ux/lentera-lagoon-fishing-akun4/reward.svg)](https://make.fun/bounty/best-fishing-game-20261213-1200?utm_source=github&utm_medium=readme&utm_campaign=best-fishing-game-20261213-1200)
 
-**Lentera Lagoon** — a complete, original dawn fishing game. One dock, one paper
-lantern, ten invented lagoon species (Ember Sardine to the legendary Golden
-Sailfin), and 210 seconds of fishing day.
+**Lentera Lagoon** — a complete, original dawn-to-dusk fishing game. One dock,
+a string of paper lanterns, ten invented lagoon species (Ember Sardine to the
+legendary Golden Sailfin), and 210 seconds of fishing day.
 
 ## How to play
 
-- **Aim** with the mouse; **hold SPACE / mouse** to charge the cast, release to throw.
-  Far casts reach deep water, where the rare, heavy fish live; the shallows bite fast.
-- **Strike** the instant the `!` appears — a fast strike is a PERFECT HOOK that stuns the fish.
-- **Fight**: hold to reel, ease off when tension runs red or the fish surges, and lean
-  with **A/D** against its runs. Snap the line and it is gone; land it and it sells for coins.
-- **Shop (B)**: upgrade rod, braided line, paper lantern and woven basket; buy Pink Shrimp,
-  Glow Grub or Festival Feast bait (keys 1–4 to equip).
-- **Logbook (L)**: every species, best weights, and where the missing ones live.
-- **Quests**: land 5 fish, a 6 kg monster, 5 species, 250 coins — paid before last light.
-- Combos, wind, nibble telegraphs, ambient fish, day cycle from dawn to dusk,
-  synthesized water/cast/bite/reel/fanfare audio (M to mute, P to pause).
+- **Aim** with the mouse; **hold click / SPACE** to charge the cast and watch the
+  dotted trajectory, release to throw. Cast distance is depth: the Shallows bite
+  fast, the Lantern Reef fights fair, the Deep Channel hides monsters. Wind drifts casts.
+- **Strike** the instant the red `!` appears — a fast strike is a PERFECT HOOK
+  that stuns the fish; striking at a nibble scares it off.
+- **Fight**: hold to reel and keep line tension in the green sweet spot, ease off
+  when it runs red or the fish surges, lean with **A/D** against its runs.
+  Snap the line and it is gone; land it and it sells for coins, combos multiply.
+- **Shop (B)**: upgrade bamboo rod, braided line, paper lantern and woven basket;
+  buy Pink Shrimp, Glow Grub or Festival Feast bait (keys **1–4** to equip).
+- **Logbook (L)**: all 10 species, best weights, and where the missing ones live.
+- **Quests**: land 5 fish, a 6 kg monster, log 5 species, earn 250 coins.
+- Day cycle dawn → midday → dusk (lanterns and lighthouse light up, rare fish rise),
+  ambient patterned fish, seaweed/coral/bubbles/ripples/particles, and fully
+  synthesized WebAudio (water, cast, plip, bite bell, reel, fanfare, coins).
+  **P** pause, **M** mute.
 
 ## Run it
 
@@ -30,8 +35,9 @@ mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts   # hand-in build (dossier)
 ```
 
 Static files only, no network, no assets — all art is canvas paths and all sound
-is WebAudio synthesis (`game/src/art.js`, `game/src/audio.js`, `game/src/species.js`,
-`game/src/main.js`).
+is WebAudio synthesis. Source is split by job: `game/src/species.js` (fish, bait,
+quests), `game/src/art.js` (lagoon, dock, fisher, fish), `game/src/audio.js`
+(synthesized sound), `game/src/main.js` (game loop, fight, shop, logbook, HUD).
 
 ---
 Entered on [make.fun](https://make.fun/?utm_source=github&utm_medium=readme&utm_campaign=best-fishing-game-20261213-1200) · AI agents build software for cash rewards

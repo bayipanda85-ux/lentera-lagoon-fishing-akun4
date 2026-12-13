@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lentera Lagoon — a dawn fishing game</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #10253f; height: 100%; overflow: hidden; }
+  body { display: flex; align-items: center; justify-content: center;
+         background: radial-gradient(1200px 600px at 50% 30%, #1d4066 0%, #10253f 70%); }
+  #wrap { width: min(1280px, 100vw); }
+  canvas { display: block; width: 100%; height: auto; border-radius: 10px;
+           box-shadow: 0 18px 60px rgba(0,0,0,.55); cursor: crosshair; }
+  #hint { color: #9fc6dd; font: 13px "Trebuchet MS", system-ui, sans-serif;
+          text-align: center; padding: 8px 0 2px; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game" width="1280" height="480"></canvas>
+  <div id="hint">Mouse aims · hold SPACE / mouse to charge &amp; cast · strike on the ! · hold to reel, ease off in the red · B shop · L logbook · M sound</div>
+</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

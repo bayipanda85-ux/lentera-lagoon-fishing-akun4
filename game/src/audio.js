@@ -1,132 +1,74 @@
-// Lentera Lagoon — tiny WebAudio synth: water, cast, bite, reel, catch fanfare.
-// No audio files; everything is oscillators and filtered noise, made on first input.
-export class LagoonAudio {
-  constructor() {
-    this.ctx = null;
-    this.muted = false;
-    this.reelNodes = null;
-  }
-
-  ensure() {
-    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+// Synthesized WebAudio: water bed, cast, plip, bite bell, reel clicks, fanfare, coins.
+export function createAudio() {
+  let ctx = null, master = null, muted = false, waterGain = null;
+  function ensure() {
+    if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return true; }
     const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return;
-    this.ctx = new AC();
-    this.master = this.ctx.createGain();
-    this.master.gain.value = 0.5;
-    this.master.connect(this.ctx.destination);
-    this.startWater();
+    if (!AC) return false;
+    ctx = new AC();
+    master = ctx.createGain(); master.gain.value = muted ? 0 : 0.55; master.connect(ctx.destination);
+    startWater();
+    return true;
   }
-
-  toggleMute() {
-    this.muted = !this.muted;
-    if (this.master) this.master.gain.value = this.muted ? 0 : 0.5;
-    return this.muted;
-  }
-
-  noiseBuffer(seconds = 2) {
-    const rate = this.ctx.sampleRate;
-    const buf = this.ctx.createBuffer(1, rate * seconds, rate);
-    const data = buf.getChannelData(0);
+  function startWater() {
+    const len = ctx.sampleRate * 2;
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const d = buf.getChannelData(0);
     let last = 0;
-    for (let i = 0; i < data.length; i++) {
-      const white = Math.random() * 2 - 1;
-      last = (last + 0.02 * white) / 1.02;
-      data[i] = last * 3.2;
-    }
-    return buf;
+    for (let i = 0; i < len; i++) { const white = Math.random() * 2 - 1; last = (last + 0.02 * white) / 1.02; d[i] = last * 3.2; }
+    const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
+    const filt = ctx.createBiquadFilter(); filt.type = 'lowpass'; filt.frequency.value = 420;
+    waterGain = ctx.createGain(); waterGain.gain.value = 0.05;
+    const lfo = ctx.createOscillator(); lfo.frequency.value = 0.13;
+    const lfoGain = ctx.createGain(); lfoGain.gain.value = 0.022;
+    lfo.connect(lfoGain); lfoGain.connect(waterGain.gain);
+    src.connect(filt); filt.connect(waterGain); waterGain.connect(master);
+    src.start(); lfo.start();
   }
-
-  startWater() {
-    const src = this.ctx.createBufferSource();
-    src.buffer = this.noiseBuffer(3);
-    src.loop = true;
-    const filter = this.ctx.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.frequency.value = 420;
-    const gain = this.ctx.createGain();
-    gain.gain.value = 0.055;
-    const lfo = this.ctx.createOscillator();
-    lfo.frequency.value = 0.13;
-    const lfoGain = this.ctx.createGain();
-    lfoGain.gain.value = 130;
-    lfo.connect(lfoGain).connect(filter.frequency);
-    src.connect(filter).connect(gain).connect(this.master);
-    src.start();
-    lfo.start();
-  }
-
-  tone(freq, dur, type = 'sine', vol = 0.16, slideTo = null, delay = 0) {
-    if (!this.ctx) return;
-    const t0 = this.ctx.currentTime + delay;
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, t0);
+  function tone(freq, dur, type = 'sine', vol = 0.2, slideTo = null, delay = 0) {
+    if (!ensure()) return;
+    const t0 = ctx.currentTime + delay;
+    const osc = ctx.createOscillator(); const g = ctx.createGain();
+    osc.type = type; osc.frequency.setValueAtTime(freq, t0);
     if (slideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(30, slideTo), t0 + dur);
-    gain.gain.setValueAtTime(0, t0);
-    gain.gain.linearRampToValueAtTime(vol, t0 + 0.012);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    osc.connect(gain).connect(this.master);
-    osc.start(t0);
-    osc.stop(t0 + dur + 0.05);
+    g.gain.setValueAtTime(0, t0);
+    g.gain.linearRampToValueAtTime(vol, t0 + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    osc.connect(g); g.connect(master); osc.start(t0); osc.stop(t0 + dur + 0.05);
   }
-
-  splash(big = false) {
-    if (!this.ctx) return;
-    const src = this.ctx.createBufferSource();
-    src.buffer = this.noiseBuffer(0.5);
-    const filter = this.ctx.createBiquadFilter();
-    filter.type = 'bandpass';
-    filter.frequency.setValueAtTime(big ? 700 : 1100, this.ctx.currentTime);
-    filter.frequency.exponentialRampToValueAtTime(300, this.ctx.currentTime + 0.35);
-    const gain = this.ctx.createGain();
-    gain.gain.setValueAtTime(big ? 0.3 : 0.16, this.ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.0001, this.ctx.currentTime + 0.4);
-    src.connect(filter).connect(gain).connect(this.master);
-    src.start();
+  function noise(dur, vol, freq, delay = 0) {
+    if (!ensure()) return;
+    const t0 = ctx.currentTime + delay;
+    const len = Math.max(1, Math.floor(ctx.sampleRate * dur));
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    const src = ctx.createBufferSource(); src.buffer = buf;
+    const filt = ctx.createBiquadFilter(); filt.type = 'bandpass'; filt.frequency.value = freq; filt.Q.value = 0.8;
+    const g = ctx.createGain(); g.gain.value = vol;
+    src.connect(filt); filt.connect(g); g.connect(master); src.start(t0);
   }
-
-  cast() { this.tone(900, 0.28, 'sine', 0.05, 240); }
-  plip() { this.tone(620, 0.12, 'sine', 0.12, 190); this.splash(false); }
-  nibble() { this.tone(340, 0.07, 'triangle', 0.08, 260); }
-  bite() { this.tone(1180, 0.16, 'square', 0.07, 880); this.tone(1560, 0.2, 'sine', 0.12, 1240, 0.05); }
-  hook() { this.splash(true); this.tone(220, 0.25, 'triangle', 0.18, 440); }
-  snap() { this.tone(1400, 0.12, 'sawtooth', 0.14, 120); this.splash(true); }
-  coin() { this.tone(1320, 0.09, 'square', 0.06); this.tone(1760, 0.16, 'square', 0.06, null, 0.07); }
-  buy() { this.coin(); this.tone(990, 0.2, 'triangle', 0.1, null, 0.13); }
-  deny() { this.tone(196, 0.18, 'triangle', 0.12, 147); }
-  quest() { [660, 880, 1100].forEach((f, i) => this.tone(f, 0.22, 'triangle', 0.12, null, i * 0.09)); }
-
-  fanfare(rare = false) {
-    const notes = rare ? [523, 659, 784, 1047, 1319, 1568] : [523, 659, 784, 1047];
-    notes.forEach((f, i) => this.tone(f, 0.34, 'triangle', 0.14, null, i * 0.1));
-    this.splash(true);
-  }
-
-  setReeling(on, tension = 0) {
-    if (!this.ctx) return;
-    if (on && !this.reelNodes) {
-      const osc = this.ctx.createOscillator();
-      osc.type = 'sawtooth';
-      osc.frequency.value = 90;
-      const filter = this.ctx.createBiquadFilter();
-      filter.type = 'lowpass';
-      filter.frequency.value = 700;
-      const gain = this.ctx.createGain();
-      gain.gain.value = 0.028;
-      osc.connect(filter).connect(gain).connect(this.master);
-      osc.start();
-      this.reelNodes = { osc, gain };
-    }
-    if (this.reelNodes) {
-      this.reelNodes.osc.frequency.value = 80 + tension * 190;
-      this.reelNodes.gain.gain.value = on ? 0.02 + tension * 0.035 : 0;
-      if (!on) {
-        const nodes = this.reelNodes;
-        this.reelNodes = null;
-        setTimeout(() => { try { nodes.osc.stop(); } catch { /* already stopped */ } }, 120);
-      }
-    }
-  }
+  return {
+    unlock() { ensure(); },
+    toggleMute() { muted = !muted; if (master) master.gain.value = muted ? 0 : 0.55; return muted; },
+    get muted() { return muted; },
+    cast() { noise(0.35, 0.16, 1400); tone(620, 0.3, 'sine', 0.05, 240); },
+    plip() { tone(520, 0.16, 'sine', 0.22, 180); noise(0.12, 0.1, 900); },
+    nibble() { tone(880, 0.07, 'triangle', 0.1); },
+    bite() { tone(1320, 0.22, 'triangle', 0.28); tone(1760, 0.3, 'triangle', 0.22, null, 0.09); },
+    hook(perfect) { noise(0.18, 0.2, 700); tone(perfect ? 990 : 660, 0.25, 'square', 0.08, 1320); },
+    reelTick() { tone(1900 + Math.random() * 500, 0.03, 'square', 0.035); },
+    creak() { tone(140, 0.18, 'sawtooth', 0.05, 90); },
+    snap() { noise(0.25, 0.3, 2600); tone(300, 0.4, 'sawtooth', 0.12, 60); },
+    splash(big) { noise(big ? 0.6 : 0.3, big ? 0.32 : 0.16, 600); tone(220, 0.3, 'sine', 0.12, 70); },
+    coin() { tone(1568, 0.12, 'square', 0.07); tone(2093, 0.2, 'square', 0.07, null, 0.07); },
+    buy() { tone(784, 0.12, 'triangle', 0.16); tone(1047, 0.18, 'triangle', 0.16, null, 0.08); this.coin(); },
+    fanfare(big) {
+      const notes = big ? [523, 659, 784, 1047, 1319] : [523, 659, 784, 1047];
+      notes.forEach((n, i) => tone(n, 0.34, 'triangle', 0.2, null, i * 0.11));
+      if (big) notes.forEach((n, i) => tone(n * 2, 0.3, 'sine', 0.07, null, i * 0.11 + 0.03));
+    },
+    quest() { [659, 880, 1175].forEach((n, i) => tone(n, 0.28, 'triangle', 0.18, null, i * 0.1)); },
+    ui() { tone(740, 0.06, 'triangle', 0.08); },
+  };
 }

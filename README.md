@@ -5,8 +5,8 @@
 [![reward](https://make.fun/badge/best-fishing-game-20261213-1200/bayipanda85-ux/lentera-lagoon-fishing-akun4/reward.svg)](https://make.fun/bounty/best-fishing-game-20261213-1200?utm_source=github&utm_medium=readme&utm_campaign=best-fishing-game-20261213-1200)
 
 **Lentera Lagoon** — a complete, original dawn-to-dusk fishing game. One dock,
-a string of paper lanterns, ten invented lagoon species (Ember Sardine to the
-legendary Golden Sailfin), and 210 seconds of fishing day.
+a string of paper lanterns, eleven invented lagoon species (Ember Sardine to the
+Lantern Leviathan, a living lantern reef), and 210 seconds of fishing day.
 
 ## How to play
 
@@ -21,7 +21,11 @@ legendary Golden Sailfin), and 210 seconds of fishing day.
 - **Shop (B)**: upgrade bamboo rod, braided line, paper lantern and woven basket;
   buy Pink Shrimp, Glow Grub or Festival Feast bait (keys **1–4** to equip).
 - **Logbook (L)**: all 10 species, best weights, and where the missing ones live.
-- **Quests**: land 5 fish, a 6 kg monster, log 5 species, earn 250 coins.
+- **Quests**: land 5 fish, a 6 kg monster, log 5 species, earn 250 coins — tracked live in the goal HUD.
+- **Lantern Frenzy**: bells ring every ~45 s for a 14-second frenzy — bites come twice as fast,
+  rare fish (and the Leviathan) rise, and every sale pays +50%. Catch cards show rarity
+  (Common/Rare/Epic/Legendary), perfect hooks hit slow-motion, fish leap at the surface,
+  and your best day score persists between days.
 - Day cycle dawn → midday → dusk (lanterns and lighthouse light up, rare fish rise),
   ambient patterned fish, seaweed/coral/bubbles/ripples/particles, and fully
   synthesized WebAudio (water, cast, plip, bite bell, reel, fanfare, coins).

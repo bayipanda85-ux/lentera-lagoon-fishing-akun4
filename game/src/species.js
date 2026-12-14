@@ -1,4 +1,4 @@
-// Lentera Lagoon species table: ten invented lagoon fish, three depth zones.
+// Lentera Lagoon species table: eleven invented lagoon fish, three depth zones.
 export const ZONES = [
   { id: 'shallows', name: 'Shallows', hint: 'fast bites, small fish', minX: 350, maxX: 610 },
   { id: 'reef', name: 'Lantern Reef', hint: 'coral fish, fair fights', minX: 610, maxX: 905 },
@@ -23,6 +23,8 @@ export const SPECIES = [
     body:'#7c3aed', belly:'#ddd6fe', accent:'#4c1d95', pattern:'stripes', note:'Sweeps a velvet paddle through plankton clouds.' },
   { id:'prism', name:'Prism Sailfish', zone:'deep', weight:6, kg:[5,13], price:58, power:1.8, speed:1.5,
     body:'#38bdf8', belly:'#e0f2fe', accent:'#f472b6', pattern:'sail', note:'Its sail splits sunlight into a travelling rainbow.' },
+  { id:'leviathan', name:'Lantern Leviathan', zone:'deep', weight:0.7, kg:[14,26], price:160, power:2.6, speed:1.1,
+    body:'#134e4a', belly:'#99f6e4', accent:'#f59e0b', pattern:'sail', note:'A living lantern reef. It only rises when the frenzy bells ring.' },
   { id:'golden', name:'Golden Sailfin', zone:'deep', weight:2.2, kg:[7,18], price:95, power:2.2, speed:1.25,
     body:'#f59e0b', belly:'#fef3c7', accent:'#b45309', pattern:'sail', note:'The lagoon legend. One perfect dusk in a hundred.' },
 ];
@@ -53,4 +55,10 @@ export function pickSpecies(zoneId, rng, rareBoost) {
   let roll = rng() * total;
   for (let i = 0; i < pool.length; i++) { roll -= weights[i]; if (roll <= 0) return pool[i]; }
   return pool[pool.length - 1];
+}
+export function rarityOf(sp) {
+  if (sp.id === 'leviathan' || sp.id === 'golden') return { label: 'LEGENDARY', color: '#f59e0b' };
+  if (sp.price >= 50) return { label: 'EPIC', color: '#c084fc' };
+  if (sp.price >= 30) return { label: 'RARE', color: '#38bdf8' };
+  return { label: 'COMMON', color: '#cbd5e1' };
 }

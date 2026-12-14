@@ -1,6 +1,6 @@
 // Lentera Lagoon — a dawn-to-dusk fishing day: cast by depth, strike the bite,
 // fight tension in the sweet spot, sell the catch, upgrade the dock gear.
-import { SPECIES, BAITS, QUESTS, ZONES, zoneForX, pickSpecies } from './species.js';
+import { SPECIES, BAITS, QUESTS, ZONES, zoneForX, pickSpecies, rarityOf } from './species.js';
 import { createAudio } from './audio.js';
 import { W, H, SURFACE, roundRect, drawBackdrop, drawWater, drawDockAndFisher, drawFish, drawBobber, drawLine } from './art.js';
 
@@ -23,7 +23,7 @@ const S = {
   bait: 0, baitCounts: [Infinity, 1, 0, 0],
   log: {}, questsDone: {}, message: '', messageT: 0,
   fly: null, bobberX: 760, waitT: 0, nibbleT: 0, biteT: 0, dip: 0, hooked: null,
-  catchCard: null, shopRects: [], reelSoundT: 0, endGrade: '',
+  catchCard: null, shopRects: [], reelSoundT: 0, endGrade: '', frenzy: 0, frenzyNext: 38, shake: 0, slowmo: 0, jumpers: [], bestDay: Number(localStorage.getItem('lentera-best') || 0),
 };
 const ambient = [];
 for (let i = 0; i < 10; i++) {
@@ -74,7 +74,7 @@ function landBobber(x) {
   const baitBoost = BAITS[S.bait].bite;
   const duskBoost = S.day > 0.72 ? 1 + S.gear.lantern * 0.14 : 1;
   const base = zone.id === 'shallows' ? rand(1.6, 3.4) : zone.id === 'reef' ? rand(2.6, 5) : rand(4, 7.5);
-  S.waitT = base / (baitBoost * duskBoost);
+  S.waitT = base / (baitBoost * duskBoost * (S.frenzy > 0 ? 1.9 : 1));
   S.nibbleT = rand(0.7, 1.4);
   splash(x, SURFACE, 16); audio.plip();
   say(`${zone.name} — ${zone.hint}. Wait for the !`, 2.2);
@@ -82,7 +82,7 @@ function landBobber(x) {
 function triggerBite() {
   S.mode = 'bite'; S.biteT = 0; S.dip = 10;
   const zone = zoneForX(S.bobberX);
-  const rare = BAITS[S.bait].rare * (S.day > 0.72 ? 1 + S.gear.lantern * 0.35 : 1);
+  const rare = BAITS[S.bait].rare * (S.day > 0.72 ? 1 + S.gear.lantern * 0.35 : 1) * (S.frenzy > 0 ? 2.6 : 1);
   const sp = pickSpecies(zone.id, rng, rare);
   const kg = sp.kg[0] + Math.pow(rng(), 1.6) * (sp.kg[1] - sp.kg[0]);
   S.pending = { sp, kg };
@@ -98,7 +98,7 @@ function strike() {
       stamina: perfect ? 68 : 100, tension: 42, danger: 0, surge: false, surgeWarn: 0,
       surgeT: rand(1.6, 3), runDir: rng() < 0.5 ? -1 : 1, stun: perfect ? 1.6 : 0, perfect,
     };
-    S.mode = 'fight'; audio.hook(perfect); audio.splash(kg > 5);
+    S.mode = 'fight'; S.shake = perfect ? 7 : 3; S.slowmo = perfect ? 0.45 : 0; audio.hook(perfect); audio.splash(kg > 5);
     splash(S.bobberX, SURFACE, perfect ? 30 : 18, '#fef08a');
     floater(S.bobberX, SURFACE - 66, perfect ? 'PERFECT HOOK!' : 'HOOKED!', perfect ? '#fde047' : '#fff', perfect ? 34 : 28);
     say(perfect ? 'Perfect hook — it is stunned. Reel now!' : 'Hold to reel. Ease off in the red!', 2.6);
@@ -113,11 +113,12 @@ function landFish() {
   S.combo++;
   const comboMult = 1 + Math.min(S.combo - 1, 8) * 0.1;
   const basketMult = 1 + (S.gear.basket - 1) * 0.12;
-  const coins = Math.max(3, Math.round(h.kg * h.sp.price * comboMult * basketMult));
+  const coins = Math.max(3, Math.round(h.kg * h.sp.price * comboMult * basketMult * (S.frenzy > 0 ? 1.5 : 1)));
   const isNew = !S.log[h.sp.id];
   S.log[h.sp.id] = { count: (S.log[h.sp.id]?.count || 0) + 1, best: Math.max(S.log[h.sp.id]?.best || 0, h.kg) };
   S.coins += coins; S.earned += coins; S.caught++; S.bestKg = Math.max(S.bestKg, h.kg);
-  S.catchCard = { sp: h.sp, kg: h.kg, coins, combo: S.combo, perfect: h.perfect, isNew };
+  S.catchCard = { sp: h.sp, kg: h.kg, coins, combo: S.combo, perfect: h.perfect, isNew, rarity: rarityOf(h.sp), frenzy: S.frenzy > 0 };
+  for (let i = 0; i < 46; i++) particles.push({ x: 640 + rand(-190, 190), y: 150 + rand(-30, 30), vx: rand(-90, 90), vy: rand(-160, -30), g: 300, life: rand(0.7, 1.5), r: rand(2, 5), color: ['#fde047','#fb7185','#38bdf8','#86efac'][i % 4] });
   S.hooked = null; S.mode = 'catch';
   audio.fanfare(h.kg > 5 || h.sp.price > 50); audio.coin(); audio.splash(true);
   splash(330, SURFACE, 34, '#fef08a');
@@ -125,7 +126,7 @@ function landFish() {
 }
 function loseFish(reason) {
   S.hooked = null; S.pending = null; S.combo = 0; S.mode = 'aim';
-  if (reason === 'snap') { audio.snap(); say('SNAP! The line gave way — ease off in the red.', 3); floater(560, 180, 'LINE SNAPPED!', '#fca5a5', 34); }
+  if (reason === 'snap') { S.shake = 10; audio.snap(); say('SNAP! The line gave way — ease off in the red.', 3); floater(560, 180, 'LINE SNAPPED!', '#fca5a5', 34); }
   else { audio.splash(false); say('It slipped the hook and ran for the deep…', 2.8); floater(700, 180, 'IT ESCAPED', '#e2e8f0', 30); }
 }
 function questProgress(q) {
@@ -146,6 +147,7 @@ function endDay() {
   S.mode = 'end'; S.hooked = null;
   const score = S.earned + Object.keys(S.log).length * 45 + S.bestKg * 12;
   S.endGrade = score > 950 ? 'S — Lagoon Legend' : score > 650 ? 'A — Lantern Master' : score > 420 ? 'B — Reef Fisher' : score > 220 ? 'C — Dock Hand' : 'D — Still Learning';
+  S.bestDay = Math.max(S.bestDay, Math.round(score)); try { localStorage.setItem('lentera-best', String(S.bestDay)); } catch {}
   audio.fanfare(score > 650);
 }
 const SHOP_ITEMS = [
@@ -188,6 +190,11 @@ function update(dt) {
     S.timeLeft -= dt;
     S.day = clamp(0.06 + (1 - S.timeLeft / DAY_SECONDS) * 0.9, 0.06, 0.97);
     if (S.timeLeft <= 0) { endDay(); return; }
+    if (S.frenzy > 0) { S.frenzy -= dt; if (rng() < dt * 7) splash(rand(420, 1180), SURFACE, 4, '#fde047'); }
+    else { S.frenzyNext -= dt; if (S.frenzyNext <= 0 && S.timeLeft > 25) { S.frenzy = 14; S.frenzyNext = rand(42, 58); say('🔔 LANTERN FRENZY! Fast bites · rare fish · +50% coins!', 3.6); audio.quest(); } }
+    if (rng() < dt * 0.22) S.jumpers.push({ x: rand(430, 1170), t: 0, sp: SPECIES[Math.floor(rng() * 8)], dir: rng() < 0.5 ? -1 : 1 });
+    S.jumpers = S.jumpers.filter((j) => { j.t += dt * 1.5; return j.t < 1; });
+    S.shake = Math.max(0, S.shake - dt * 26);
     S.windTimer -= dt;
     if (S.windTimer <= 0) { S.windTimer = rand(9, 16); S.wind = rand(-1, 1); if (Math.abs(S.wind) > 0.65) say(S.wind > 0 ? 'Wind picks up — casts drift right →' : 'Wind picks up — casts drift left ←', 2.2); }
   }
@@ -288,6 +295,16 @@ function drawHUD() {
   bar(1026, 16, 150, 15, S.timeLeft / DAY_SECONDS, S.day > 0.75 ? '#fb923c' : '#facc15');
   text(S.day < 0.3 ? 'dawn' : S.day < 0.68 ? 'midday' : 'dusk', 1186, 24, 16, '#fed7aa');
   if (Math.abs(S.wind) > 0.2) text(S.wind > 0 ? 'wind →' : '← wind', 902, 24, 16, '#e0f2fe', 'right');
+  if (S.frenzy > 0 && !['title','shop','log','end'].includes(S.mode)) {
+    panel(452, 52, 376, 34, 0.85); text(`🔔 LANTERN FRENZY ${Math.ceil(S.frenzy)}s · +50% coins`, W / 2, 69, 18, '#fde047', 'center', 900);
+  }
+  if (['aim','charge','wait'].includes(S.mode)) {
+    panel(1022, 56, 244, 92, 0.72);
+    text('GOAL by dusk', 1038, 74, 15, '#fde68a');
+    const nextQ = QUESTS.find((q) => !S.questsDone[q.id]);
+    text(nextQ ? `○ ${nextQ.name}` : '✓ all quests done!', 1038, 98, 15, '#e2e8f0', 'left', 600);
+    text(`species ${Object.keys(S.log).length}/${SPECIES.length} · best ${S.bestKg.toFixed(1)}kg`, 1038, 122, 14, '#bae6fd', 'left', 600);
+  }
   // contextual hint
   const hints = {
     title: '', aim: 'Mouse aim · HOLD click/Space to charge · B shop · L logbook · 1-4 bait',
@@ -382,13 +399,14 @@ function drawFight(tip) {
 function drawTitle() {
   ctx.fillStyle = 'rgba(8,25,44,0.34)'; ctx.fillRect(0, 0, W, H);
   text('LENTERA LAGOON', W / 2, 104, 76, '#fef3c7', 'center', 900);
-  text('One dock · one paper lantern · ten invented fish · one fishing day', W / 2, 150, 23, '#e0f2fe', 'center', 700);
-  panel(292, 186, 696, 196, 0.86);
+  text('One dock · eleven invented fish · frenzy bells · one fishing day', W / 2, 150, 23, '#e0f2fe', 'center', 700);
+  panel(292, 182, 696, 226, 0.86);
   const lines = [
     ['🎣  AIM mouse · HOLD charge · release cast', 'far = deep monsters'],
     ['❗  Strike the instant the ! appears', 'fast = PERFECT HOOK'],
     ['🧵  HOLD reel in the green sweet spot', 'red snaps the line'],
     ['🛒  Sell fish · B shop · L logbook', '4 quests by dusk'],
+    ['🔔  Lantern Frenzy: rare fish +50% coins', S.bestDay ? `best day score ${S.bestDay}` : 'find the Leviathan'],
   ];
   lines.forEach(([a, b], i) => {
     text(a, 330, 222 + i * 40, 20, '#fff');
@@ -404,7 +422,8 @@ function drawCatch() {
   ctx.fillStyle = 'rgba(8,25,44,0.42)'; ctx.fillRect(0, 0, W, H);
   panel(330, 62, 620, 356, 0.94);
   text(c.perfect ? '★ PERFECT CATCH! ★' : 'CAUGHT!', W / 2, 100, 38, c.perfect ? '#fde047' : '#fff', 'center', 900);
-  if (c.isNew) text('NEW SPECIES for the logbook!', W / 2, 134, 20, '#86efac', 'center', 800);
+  if (c.rarity) text(`◆ ${c.rarity.label} ◆${c.frenzy ? '  · FRENZY +50%' : ''}`, W / 2, 132, 20, c.rarity.color, 'center', 900);
+  if (c.isNew) text('NEW SPECIES for the logbook!', W / 2, 156, 18, '#86efac', 'center', 800);
   drawFish(ctx, c.sp, W / 2, 242, clamp(135 + c.kg * 8, 160, 228), 1, S.t, {});
   text(c.sp.name, W / 2, 320, 34, '#fef3c7', 'center', 900);
   text(`${c.kg.toFixed(2)} kg`, 470, 360, 27, '#bae6fd', 'center', 800);
@@ -440,7 +459,7 @@ function drawShop() {
 function drawLog() {
   ctx.fillStyle = 'rgba(8,25,44,0.52)'; ctx.fillRect(0, 0, W, H);
   panel(148, 52, 984, 386, 0.95);
-  text(`📖 LOGBOOK — ${Object.keys(S.log).length} / 10 species · ${S.caught} fish · best ${S.bestKg.toFixed(1)} kg`, 184, 86, 27, '#fef3c7');
+  text(`📖 LOGBOOK — ${Object.keys(S.log).length} / ${SPECIES.length} species · ${S.caught} fish · best ${S.bestKg.toFixed(1)} kg`, 184, 86, 27, '#fef3c7');
   SPECIES.forEach((sp, i) => {
     const col = i % 2, row = Math.floor(i / 2);
     const x = 184 + col * 484, y = 118 + row * 52;
@@ -466,12 +485,12 @@ function drawLog() {
 }
 function drawEnd() {
   ctx.fillStyle = 'rgba(20,16,52,0.55)'; ctx.fillRect(0, 0, W, H);
-  panel(340, 66, 600, 348, 0.94);
+  panel(340, 50, 600, 380, 0.94);
   text('🌅 LAST LIGHT', W / 2, 108, 42, '#fef3c7', 'center', 900);
   text(S.endGrade, W / 2, 154, 32, '#fde047', 'center', 900);
   const rows = [
     ['Fish landed', `${S.caught}`], ['Coins earned', `${S.earned}`],
-    ['Species logged', `${Object.keys(S.log).length} / 10`], ['Biggest fish', `${S.bestKg.toFixed(2)} kg`],
+    ['Species logged', `${Object.keys(S.log).length} / ${SPECIES.length}`], ['Best day score', `${S.bestDay}`], ['Biggest fish', `${S.bestKg.toFixed(2)} kg`],
     ['Quests done', `${Object.keys(S.questsDone).length} / 4`], ['Coins in pocket', `${S.coins}`],
   ];
   rows.forEach(([a, b], i) => {
@@ -481,6 +500,8 @@ function drawEnd() {
   text('Press R to fish another day', W / 2, 388, 22, '#86efac', 'center', 800);
 }
 function draw() {
+  ctx.save();
+  if (S.shake > 0) ctx.translate(rand(-S.shake, S.shake), rand(-S.shake, S.shake) * 0.6);
   drawBackdrop(ctx, S.day, S.t);
   drawWater(ctx, S.day, S.t, S.wind);
   for (const f of ambient) drawFish(ctx, f.sp, f.x, f.y, f.size, f.dir, S.t + f.phase, { alpha: 0.88 });
@@ -506,6 +527,11 @@ function draw() {
   if (S.mode === 'shop') drawShop();
   if (S.mode === 'log') drawLog();
   if (S.mode === 'end') drawEnd();
+  for (const j of S.jumpers) {
+    const jy = SURFACE - Math.sin(j.t * Math.PI) * 74;
+    drawFish(ctx, j.sp, j.x + j.dir * j.t * 66, jy, 64, j.dir, S.t, { angle: j.dir * (j.t - 0.5) * 1.5 });
+  }
+  ctx.restore();
   if (S.paused) {
     ctx.fillStyle = 'rgba(8,25,44,0.55)'; ctx.fillRect(0, 0, W, H);
     text('⏸ PAUSED — press P to resume', W / 2, H / 2, 40, '#fff', 'center', 900);
@@ -572,15 +598,16 @@ function stageShot(name) {
   if (name === 'cover') {
     S.mode = 'title'; S.day = 0.1; S.coins = 40;
     ambient[0] = { sp: SPECIES[8], x: 900, y: 330, dir: 1, speed: 0, size: 150, phase: 1 };
-    ambient[1] = { sp: SPECIES[9], x: 1080, y: 400, dir: -1, speed: 0, size: 170, phase: 2 };
+    ambient[1] = { sp: SPECIES[9], x: 1080, y: 400, dir: -1, speed: 0, size: 190, phase: 2 };
+    S.jumpers = [{ x: 700, t: 0.45, sp: SPECIES[3], dir: 1 }, { x: 980, t: 0.6, sp: SPECIES[0], dir: -1 }];
   } else if (name === 'fight') {
     S.mode = 'fight'; S.day = 0.8; S.timeLeft = 62; S.coins = 186; S.caught = 7; S.combo = 3; S.bait = 2; S.baitCounts = [Infinity, 2, 3, 0];
     S.gear = { rod: 2, line: 2, lantern: 2, basket: 1 };
-    S.hooked = { sp: SPECIES[8], kg: 8.4, x: 884, y: 332, size: 204, distance: 38, stamina: 46, tension: 68, danger: 0, surge: true, surgeWarn: 1, surgeT: 9, runDir: 1, stun: 0, perfect: true };
+    S.frenzy = 11; S.hooked = { sp: SPECIES[8], kg: 8.4, x: 884, y: 332, size: 204, distance: 38, stamina: 46, tension: 68, danger: 0, surge: true, surgeWarn: 1, surgeT: 9, runDir: 1, stun: 0, perfect: true };
     say('Prism Sailfish on the line — hold the sweet spot!', 9);
   } else if (name === 'catch') {
     S.mode = 'catch'; S.day = 0.86; S.timeLeft = 48; S.coins = 342; S.caught = 9; S.combo = 4; S.bait = 2; S.baitCounts = [Infinity, 1, 2, 0];
-    S.catchCard = { sp: SPECIES[9], kg: 11.24, coins: 138, combo: 4, perfect: true, isNew: true };
+    S.catchCard = { sp: SPECIES[9], kg: 19.4, coins: 412, combo: 4, perfect: true, isNew: true, rarity: rarityOf(SPECIES[9]), frenzy: true };
     S.log = { ember: { count: 3, best: 0.8 }, coral: { count: 2, best: 2.4 }, golden: { count: 1, best: 11.24 } };
   } else if (name === 'shop') {
     S.mode = 'shop'; S.day = 0.45; S.timeLeft = 118; S.coins = 214; S.caught = 6; S.combo = 2; S.earned = 196; S.bestKg = 4.8;
@@ -592,7 +619,7 @@ function stageShot(name) {
 if (shot) stageShot(shot);
 let last = performance.now(), shotReadySet = false;
 function frame(now) {
-  const dt = clamp((now - last) / 1000, 0, 0.05); last = now;
+  let dt = clamp((now - last) / 1000, 0, 0.05); last = now; if (S.slowmo > 0) { S.slowmo -= dt; dt *= 0.35; }
   update(dt); draw();
   if (shot && !shotReadySet) { shotReadySet = true; setTimeout(() => { window.__shotReady = true; }, 60); }
   requestAnimationFrame(frame);
